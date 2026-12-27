@@ -483,9 +483,9 @@
     }
 
     if (enemy) {
-      // Enemy cannon centered on deck pointing downfield (+y)
+      // Enemy cannon on the left flank pointing downfield (+y)
       ctx.save();
-      ctx.translate(0, 16);
+      ctx.translate(-28, 30);
       ctx.rotate(Math.PI / 2);
       drawBarrel(ctx, pal, 24);
       ctx.restore();
@@ -503,7 +503,7 @@
       }
 
       // Swivel timber carriage beneath breech/trunnion
-      var breechDist = 14;
+      var breechDist = 11;
       var cx = mx - Math.cos(ang) * breechDist;
       var cy = my - Math.sin(ang) * breechDist;
       ctx.fillStyle = '#7a5133';
@@ -518,7 +518,7 @@
       ctx.save();
       ctx.translate(mx, my);
       ctx.rotate(ang);
-      drawBarrel(ctx, pal, 24);
+      drawBarrel(ctx, pal, 16);
       ctx.restore();
     }
     ctx.restore();

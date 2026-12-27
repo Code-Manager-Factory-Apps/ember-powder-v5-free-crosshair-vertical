@@ -27,28 +27,30 @@ const unitDefs={
 };
 let state;
 function fresh(){
-  return{battle:1,gold:72,playerHp:320,playerMax:320,enemyHp:battles[0].hp,enemyMax:battles[0].hp,income:8,incTier:0,defTier:0,cannonTier:0,damage:86,reload:4.7,splash:29,units:[],shots:[],particles:[],deadUnits:[],enemyClock:5,enemyGold:0,incClock:0,fireClock:0,aim:null,drag:false,logs:[],result:null,started:false};
+  return{battle:1,gold:72,playerHp:320,playerMax:320,enemyHp:battles[0].hp,enemyMax:battles[0].hp,income:8,incTier:0,defTier:0,cannonTier:0,damage:86,reload:4.7,splash:29,units:[],shots:[],particles:[],deadUnits:[],enemyClock:5,enemyGold:0,incClock:0,fireClock:0,aim:null,logs:[],result:null,started:false};
 }
 function load(){
   try{
     const x=JSON.parse(localStorage.getItem(saveKey));
-    if(x&&x.battle>=1&&x.battle<=4)return Object.assign(fresh(),x,{shots:[],particles:[],deadUnits:[],aim:null,drag:false});
+    if(x&&x.battle>=1&&x.battle<=4)return Object.assign(fresh(),x,{shots:[],particles:[],deadUnits:[],aim:null});
   }catch(e){}
   return fresh();
 }
 state=load();state.started=false;
 let last=performance.now(),w=VW,h=VH,cw=0,ch=0,dpr=1,V=EP.view(1,1),saveClock=0;
 function persist(){
-  const x={...state,shots:[],particles:[],aim:null,drag:false};
-  localStorage.setItem(saveKey,JSON.stringify(x));
+  const x={...state,shots:[],particles:[],aim:null};
+  try{localStorage.setItem(saveKey,JSON.stringify(x))}catch(e){/* Play without saves. */}
 }
 function log(s){
   state.logs.unshift(s);state.logs=state.logs.slice(0,5);
   $('#log').innerHTML=state.logs.map((x,i)=>i===0?'<strong>FIELD REPORT</strong> · '+x:'<span style="opacity:.75">'+x+'</span>').join('<br>');
 }
+let feedbackTimer;
 function say(s){
+  clearTimeout(feedbackTimer);
   $('#feedback').textContent=s;
-  setTimeout(()=>{if(!state.drag)$('#feedback').textContent='TAP OR DRAG TO AIM'},1800);
+  feedbackTimer=setTimeout(()=>{if(!state.aim)$('#feedback').textContent='TAP OR DRAG TO AIM'},1800);
 }
 function modal(title,body,buttons){
   $('#sheet').innerHTML='<div class="eyebrow">Ember &amp; Powder · '+(state.started?'Battle '+state.battle+' of 4':'Campaign briefing')+'</div><h1>'+title+'</h1><p>'+body+'</p><div class="menuButtons">'+buttons+'</div>';
@@ -57,7 +59,9 @@ function modal(title,body,buttons){
 function hideModal(){$('#modal').classList.add('hidden')}
 function menu(){
   state.started=false;
-  modal('Hold the line.','A tiny fortress duel of patient aim, bright powder, and hard won ground. Four battles; your upgrades and treasury carry forward.',`<button class="primary" id="new">New Campaign</button>${localStorage.getItem(saveKey)?'<button class="secondary" id="cont">Continue Campaign</button>':''}<button class="secondary" id="openrules">Rules &amp; glossary</button>`);
+  let saved=false;
+  try{saved=!!localStorage.getItem(saveKey)}catch(e){}
+  modal('Hold the line.','A tiny fortress duel of patient aim, bright powder, and hard won ground. Four battles; your upgrades and treasury carry forward.',`<button class="primary" id="new">New Campaign</button>${saved?'<button class="secondary" id="cont">Continue Campaign</button>':''}<button class="secondary" id="openrules">Rules &amp; glossary</button>`);
   $('#new').onclick=()=>{state=fresh();state.started=true;log('Powder primed. Your first income arrives in four seconds.');persist();hideModal()};
   $('#cont')?.addEventListener('click',()=>{state=load();state.started=true;hideModal();if(state.result)showResult(0)});
   $('#openrules').onclick=rules;
@@ -81,7 +85,7 @@ function beep(f=440,d=.08){
   }catch(e){}
 }
 function fit(){const r=canvas.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);cw=Math.max(1,r.width);ch=Math.max(1,r.height);canvas.width=Math.round(cw*dpr);canvas.height=Math.round(ch*dpr);V=EP.view(cw,ch)}
-function draw(){if(!cw||!ch)return;const now=performance.now()/1000;ctx.setTransform(dpr,0,0,dpr,0,0);let bg=ctx.createLinearGradient(0,0,0,ch);bg.addColorStop(0,'#1b1d2b');bg.addColorStop(.4,'#35292d');bg.addColorStop(1,'#141519');ctx.fillStyle=bg;ctx.fillRect(0,0,cw,ch);ctx.save();ctx.translate(V.ox,V.oy);ctx.scale(V.s,V.s);ctx.save();EP.landscape(ctx,V,now);ctx.restore();ctx.save();EP.woodland(ctx,V,now);ctx.restore();ctx.save();EP.keep(ctx,EP.lane(102),102,true,state.enemyHp/state.enemyMax,now,null);ctx.restore();ctx.save();EP.keep(ctx,EP.lane(560),560,false,state.playerHp/state.playerMax,now,null);ctx.restore();for(const u of state.units)character(u);for(const d of state.deadUnits||[])character(d);for(const sh of state.shots){ctx.save();ctx.strokeStyle=sh.side==='p'?'#ffcf70aa':'#fa795c99';ctx.lineWidth=sh.side==='p'?4:3;ctx.beginPath();ctx.moveTo(sh.pos?sh.prev.x:sh.x-sh.vx*.045,sh.pos?sh.prev.y-.55*sh.prev.z:sh.y-sh.vy*.045);ctx.lineTo(sh.x,sh.y-.55*(sh.pos?sh.pos.z:0));ctx.stroke();ctx.fillStyle='#fff0ae';ctx.beginPath();ctx.arc(sh.x,sh.y-.55*(sh.pos?sh.pos.z:0),5,0,7);ctx.fill();ctx.restore()}for(const p of state.particles){ctx.globalAlpha=Math.max(0,p.life/(p.max||.7));ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();ctx.globalAlpha=1}ctx.restore();}
+function draw(){if(!cw||!ch)return;const now=performance.now()/1000;ctx.setTransform(dpr,0,0,dpr,0,0);let bg=ctx.createLinearGradient(0,0,0,ch);bg.addColorStop(0,'#1b1d2b');bg.addColorStop(.4,'#35292d');bg.addColorStop(1,'#141519');ctx.fillStyle=bg;ctx.fillRect(0,0,cw,ch);ctx.save();ctx.translate(V.ox,V.oy);ctx.scale(V.s,V.s);ctx.save();EP.landscape(ctx,V,now);ctx.restore();ctx.save();EP.woodland(ctx,V,now);ctx.restore();ctx.save();EP.keep(ctx,EP.lane(102),102,true,state.enemyHp/state.enemyMax,now,null);ctx.restore();ctx.save();EP.keep(ctx,EP.lane(560),560,false,state.playerHp/state.playerMax,now,state.aim);ctx.restore();for(const u of state.units)character(u);for(const d of state.deadUnits||[])character(d);for(const sh of state.shots){ctx.save();ctx.strokeStyle=sh.side==='p'?'#ffcf70aa':'#fa795c99';ctx.lineWidth=sh.side==='p'?4:3;ctx.beginPath();ctx.moveTo(sh.pos?sh.prev.x:sh.x-sh.vx*.045,sh.pos?sh.prev.y-.55*sh.prev.z:sh.y-sh.vy*.045);ctx.lineTo(sh.x,sh.y-.55*(sh.pos?sh.pos.z:0));ctx.stroke();ctx.fillStyle='#fff0ae';ctx.beginPath();ctx.arc(sh.x,sh.y-.55*(sh.pos?sh.pos.z:0),5,0,7);ctx.fill();ctx.restore()}for(const p of state.particles){ctx.globalAlpha=Math.max(0,p.life/(p.max||.7));ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();ctx.globalAlpha=1}ctx.restore();}
 function character(u){
   let x=EP.lane(u.y)+(u.side==='e'?16:-16),y=u.y,enemy=u.side==='e',t=u.anim||0,walk=Math.sin(t*8),swing=u.attack>0?Math.sin(u.attack*15)*.8:walk*.23,hit=u.hit>0;
   ctx.save();ctx.translate(x,y);if(enemy)ctx.scale(-1,1);ctx.rotate((u.hurt||0)*Math.sin(t*24)*.16);
@@ -115,11 +119,11 @@ function damageEnemy(n){
   state.enemyHp=Math.max(0,state.enemyHp-n);
   if(state.enemyHp===0&&!state.result)endBattle(true);
 }
-function fireShot(A){if(state.fireClock>0||state.result)return;state.shots.push({side:'p',A:A,elapsed:0,pos:{x:EP.M.x,y:EP.M.y,z:0},prev:{x:EP.M.x,y:EP.M.y,z:0},damage:state.damage});state.fireClock=state.reload;state.aim=null;beep(115,.22);log('Your cannon roars · powder shot away.');say('SHOT IN FLIGHT · '+state.reload.toFixed(1)+'s reload')}
+function fireShot(A){if(state.fireClock>0||state.result)return;state.shots.push({side:'p',A,splash:state.splash,x:EP.M.x,y:EP.M.y,elapsed:0,pos:{x:EP.M.x,y:EP.M.y,z:0},prev:{x:EP.M.x,y:EP.M.y,z:0},damage:state.damage});state.fireClock=state.reload;state.aim=null;beep(115,.22);log('Your cannon roars · powder shot away.');say('SHOT IN FLIGHT · '+state.reload.toFixed(1)+'s reload')}
 let resultTimer=null;
 function unit(side,type){
   let d=unitDefs[type],boost=side==='e'?1+.18*(state.battle-1):1;
-  return{side,type,y:EP.lane(side==='p'?VH-120:120)+(side==='e'?16:-16),anim:Math.random()*6,attack:0,hit:0,hurt:0,hp:Math.round(d.hp*boost),max:Math.round(d.hp*boost),atk:Math.round(d.atk*boost),range:d.range,speed:d.speed,rate:d.rate*(side==='e'?Math.max(.7,1-.08*(state.battle-1)):1),cool:0};
+  return{side,type,y:side==='p'?VH-120:120,anim:Math.random()*6,attack:0,hit:0,hurt:0,hp:Math.round(d.hp*boost),max:Math.round(d.hp*boost),atk:Math.round(d.atk*boost),range:d.range,speed:d.speed,rate:d.rate*(side==='e'?Math.max(.7,1-.08*(state.battle-1)):1),cool:0};
 }
 function send(type){
   let d=unitDefs[type];
@@ -130,10 +134,16 @@ function upgrade(which){
   let price,effect;
   if(which==='income'){price=45+state.incTier*35;effect='Income +4 per 4 sec';if(state.gold<price)return say('Need '+price+' coins');state.gold-=price;state.income+=4;state.incTier++}
   if(which==='walls'){price=52+state.defTier*42;effect='Citadel +90 max health, repaired';if(state.gold<price)return say('Need '+price+' coins');state.gold-=price;state.playerMax+=90;state.playerHp=Math.min(state.playerMax,state.playerHp+90);state.defTier++}
-  if(which==='powder'){price=58+state.cannonTier*48;const stepDrop=Math.min(.3,Math.max(0,+(state.reload-2.8).toFixed(1)));effect=stepDrop>0?'Shot +24 damage, reload -'+stepDrop.toFixed(1)+'s':'Shot +24 damage (reload cap reached)';if(state.gold<price)return say('Need '+price+' coins');state.gold-=price;state.damage+=24;state.reload=Math.max(2.8,state.reload-.3);state.cannonTier++}
+  if(which==='powder'){price=58+state.cannonTier*48;const stepDrop=Math.min(.3,Math.max(0,+(state.reload-2.8).toFixed(1)));effect='Splash +4px, '+(stepDrop>0?'Shot +24 damage, reload -'+stepDrop.toFixed(1)+'s':'Shot +24 damage (reload cap reached)');if(state.gold<price)return say('Need '+price+' coins');state.gold-=price;state.damage+=24;state.splash+=4;state.reload=Math.max(2.8,state.reload-.3);state.cannonTier++}
   beep(520,.1);log('Upgrade forged: '+effect+'.');persist();
 }
 function endBattle(win){state.result=win?'win':'loss';persist();showResult()}
+function resetField(){
+  Object.assign(state,{playerHp:state.playerMax,enemyHp:state.enemyMax,units:[],shots:[],
+    particles:[],deadUnits:[],enemyGold:0,enemyClock:4,incClock:0,fireClock:0,aim:null,result:null});
+  clearTimeout(feedbackTimer);
+  $('#feedback').textContent='TAP OR DRAG TO AIM';
+}
 function showResult(delay=500){
   let win=state.result==='win';
   if(win)log('Citadel shattered. The field is yours.');else log('Your citadel fell. Regroup and try again.');
@@ -142,18 +152,43 @@ function showResult(delay=500){
     if(!state.result||!state.started)return;
     if(win&&state.battle===4){
       modal('The ember holds.','The Hollow Crown has fallen. Your four-battle campaign is complete; Emberhold stands bright against the ash.',`<button class="primary" id="restart">Begin a New Campaign</button>`);
-      $('#restart').onclick=()=>{localStorage.removeItem(saveKey);state=fresh();state.started=true;log('A new campaign begins.');hideModal()};
+      $('#restart').onclick=()=>{state=fresh();state.started=true;persist();log('A new campaign begins.');hideModal()};
     }else if(win){
       modal('Fortress claimed!','Battle '+state.battle+' is won. Your coins and upgrades carry into Battle '+(state.battle+1)+'. Your citadel is reinforced to full health.',`<button class="primary" id="next">Continue to Battle ${state.battle+1}</button>`);
-      $('#next').onclick=()=>{state.battle++;state.enemyMax=battles[state.battle-1].hp;state.enemyHp=state.enemyMax;state.playerHp=state.playerMax;state.units=[];state.enemyClock=4;state.result=null;log(battles[state.battle-1].name+' comes into view.');persist();hideModal()};
+      $('#next').onclick=()=>{state.battle++;state.enemyMax=battles[state.battle-1].hp;resetField();log(battles[state.battle-1].name+' comes into view.');persist();hideModal()};
     }else{
       modal('Your walls have broken.','This battle is lost. Your upgrades and treasury are kept, and the enemy citadel returns to full strength for your retry.',`<button class="primary" id="retry">Retry Battle ${state.battle}</button><button class="secondary" id="menu">Return to Main Menu</button>`);
-      $('#retry').onclick=()=>{state.playerHp=state.playerMax;state.enemyHp=state.enemyMax;state.units=[];state.shots=[];state.result=null;state.enemyClock=4;log('Fresh defenders take position.');persist();hideModal()};
+      $('#retry').onclick=()=>{resetField();log('Fresh defenders take position.');persist();hideModal()};
       $('#menu').onclick=menu;
     }
   };
   if(resultTimer){clearTimeout(resultTimer);resultTimer=null}
   if(delay<=0)render();else resultTimer=setTimeout(render,delay);
+}
+function resolveBlast({A,damage,splash}){
+  const tower=EP.towerHit(A);
+  const distance=u=>Math.hypot(EP.lane(u.y)+16-A.x,u.y-A.y);
+  const nearby=state.units.filter(u=>u.side==='e'&&u.hp>0&&!u.dead&&distance(u)<=splash);
+  const direct=tower?null:nearby.filter(u=>distance(u)<20).sort((a,b)=>distance(a)-distance(b))[0];
+  for(const u of nearby){
+    u.hp-=u===direct?damage*.8:Math.round(damage*.45);
+    u.hit=.22;u.hurt=.3;
+    if(u.hp<=0)killUnit(u);
+  }
+  if(tower){
+    $('#field').classList.remove('shake');void $('#field').offsetWidth;$('#field').classList.add('shake');
+    damageEnemy(damage);
+    log('Citadel impact · -'+damage+' health · stone erupts in sparks.');
+    beep(240,.12);
+  }else if(direct){
+    log('Powder blast struck '+unitDefs[direct.type].name+'.');
+  }else{
+    say('GROUND BURST · '+Math.round(A.r)+'px');
+    log('Cannonball burst on the field.');
+  }
+  impact(A.x,A.y,true);
+  const hit=tower?'tower':direct?'unit':'ground';
+  canvas.dispatchEvent(new CustomEvent('ep-impact',{detail:{x:A.x,y:A.y,hit}}));
 }
 function update(dt){
   if(!state.started||state.result)return;
@@ -167,11 +202,23 @@ function update(dt){
     let pool=state.battle>=3?['guard','bow','wyrm','pike']:state.battle===2?['pike','bow','guard']:['pike','bow'];
     let affordable=pool.filter(k=>state.enemyGold>=unitDefs[k].cost),type=null;
     if(affordable.length){type=affordable[Math.floor(Math.random()*affordable.length)];state.enemyGold-=unitDefs[type].cost;state.units.push(unit('e',type))}
-    state.shots.push({x:VW*.5+Math.sin(performance.now()/400)*18,y:86,vx:(Math.random()-.5)*8,vy:650,side:'e',damage:27+state.battle*5});
+    state.shots.push({x:EP.lane(102)-28,y:132,vx:(Math.random()-.5)*8,vy:650,side:'e',damage:27+state.battle*5});
     log(type?'Incoming fire · '+unitDefs[type].name+' advances.':'Incoming cannon fire.');beep(190,.08);
   }
   for(let i=state.shots.length-1;i>=0;i--){
-    let s=state.shots[i];if(s.side==='p'&&s.A){s.elapsed=Math.min(s.A.T,s.elapsed+dt);let q=EP.sample(s.A,s.elapsed);s.prev=s.pos||{x:EP.M.x,y:EP.M.y};s.pos=q;s.x=q.x;s.y=q.y-.55*q.z;if(s.elapsed<s.A.T)continue;const P={x:s.A.x,y:s.A.y};let hit='ground';if(EP.towerHit(P)){hit='tower';$('#field').classList.remove('shake');void $('#field').offsetWidth;$('#field').classList.add('shake');damageEnemy(s.damage);for(const u of state.units){if(u.side==='e'&&Math.hypot(EP.lane(u.y)+(u.side==='e'?16:-16)-P.x,u.y-P.y)<=state.splash){u.hp-=Math.round(s.damage*.45);u.hit=.22;u.hurt=.25;if(u.hp<=0)killUnit(u)}}impact(P.x,P.y,true);log('Citadel impact · -'+s.damage+' health · stone erupts in sparks.');beep(240,.12)}else{let target=state.units.find(u=>u.side==='e'&&Math.hypot(EP.lane(u.y)+(u.side==='e'?16:-16)-P.x,u.y-P.y)<20);if(target){hit='unit';target.hp-=s.damage*.8;target.hit=.28;target.hurt=.3;if(target.hp<=0)killUnit(target);log('Powder blast struck '+unitDefs[target.type].name+'.')}else{say('GROUND BURST · '+Math.round(P.r)+'px');log('Cannonball burst on the field.')}impact(P.x,P.y,true)}document.querySelector('#scene').dispatchEvent(new CustomEvent('ep-impact',{detail:{x:P.x,y:P.y,hit}}));state.shots.splice(i,1);continue;}s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=(s.kind!=='unit'?430:0)*dt;
+    const s=state.shots[i];
+    if(s.side==='p'&&s.A){
+      s.elapsed=Math.min(s.A.T,s.elapsed+dt);
+      s.prev=s.pos;
+      s.pos=EP.sample(s.A,s.elapsed);
+      s.x=s.pos.x;
+      s.y=s.pos.y;
+      if(s.elapsed<s.A.T)continue;
+      resolveBlast(s);
+      state.shots.splice(i,1);
+      continue;
+    }
+    s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=(s.kind!=='unit'?430:0)*dt;
     if(s.kind==='unit'){
       if((s.vy<0&&s.y<=s.targetY)||(s.vy>0&&s.y>=s.targetY)){
         if(s.target&&s.target.hp>0){s.target.hp-=s.damage;s.target.hit=.22;s.target.hurt=.3;if(s.target.hp<=0)killUnit(s.target)}
@@ -228,7 +275,7 @@ function buttons(){
   const stepDrop=Math.min(.3,Math.max(0,+(state.reload-2.8).toFixed(1)));
   html+=`<button class="card" ${state.gold<45+state.incTier*35?'disabled':''} data-up="income" title="Income +4 every four seconds"><span class="ico">${svgs.income}</span><b>Foundry</b><small>+4 / 4s · <span class="coin"></span>${45+state.incTier*35}</small></button>`;
   html+=`<button class="card" ${state.gold<52+state.defTier*42?'disabled':''} data-up="walls" title="+90 max health and repair"><span class="ico">${svgs.walls}</span><b>Wardwall</b><small>+90 HP · <span class="coin"></span>${52+state.defTier*42}</small></button>`;
-  html+=`<button class="card" ${state.gold<58+state.cannonTier*48?'disabled':''} data-up="powder" title="+24 damage${stepDrop>0?', reload -'+stepDrop.toFixed(1)+' seconds':' (reload capped)'}"><span class="ico">${svgs.powder}</span><b>Powder</b><small>+24 DMG${stepDrop>0?' / -'+stepDrop.toFixed(1)+'s':' · cap'} · <span class="coin"></span>${58+state.cannonTier*48}</small></button>`;
+  html+=`<button class="card" ${state.gold<58+state.cannonTier*48?'disabled':''} data-up="powder" title="+24 damage, +4px splash${stepDrop>0?', reload -'+stepDrop.toFixed(1)+' seconds':' (reload capped)'}"><span class="ico">${svgs.powder}</span><b>Powder</b><small>+24 DMG${stepDrop>0?' / -'+stepDrop.toFixed(1)+'s':' · cap'} · <span class="coin"></span>${58+state.cannonTier*48}</small></button>`;
   html+=`<button class="card" id="sound" title="Toggle synthesized sound"><span class="ico">${audioOn?svgs.soundOn:svgs.soundOff}</span><b>Sound</b><small>${audioOn?'On':'Muted'}</small></button>`;
   $('#actions').innerHTML=html;
   $('#actions').querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>send(b.dataset.unit));
@@ -259,7 +306,13 @@ function hud(){
   $('#cannonmeter').innerHTML=mHtml;
   buttons();
 }
-const renderHud=EP.mountHud($('#field'));const aimInput=EP.bindAim(canvas,$('#fire'),{getView:()=>V,canAim:()=>state.started&&!state.result&&state.fireClock<=0,setAim:A=>{state.aim=A},fire:fireShot});
-function frame(now){let dt=Math.min(.05,(now-last)/1000);last=now;update(dt);draw();hud();renderHud(ctx,V,state.aim,dt);requestAnimationFrame(frame)}
+const renderHud=EP.mountHud($('#field'));const aimInput=EP.bindAim(canvas,$('#fire'),{getView:()=>V,canAim:()=>state.started&&$('#modal').classList.contains('hidden')&&!state.result&&state.fireClock<=0,setAim:A=>{
+  if(!!A!==!!state.aim){
+    clearTimeout(feedbackTimer);
+    $('#feedback').textContent=A?'AIMING · ESC TO CANCEL':'TAP OR DRAG TO AIM';
+  }
+  state.aim=A;
+},fire:fireShot});
+function frame(now){let dt=Math.min(.05,(now-last)/1000);last=now;update(dt);aimInput.tick();draw();hud();renderHud(ctx,V,state.aim,dt);requestAnimationFrame(frame)}
 const observer=new ResizeObserver(fit);observer.observe(canvas);window.addEventListener('resize',fit);$('#rulesBtn').onclick=rules;fit();if(!state.started)menu();else{hideModal();if(state.result)showResult(0)}requestAnimationFrame(frame);
 })();

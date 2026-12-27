@@ -62,10 +62,12 @@
     return ox * oy;
   }
 
-  function drawTrajectory(ctx, A) {
+  function drawTrajectory(ctx, V, A) {
     if (!ctx || !A) return;
 
     ctx.save();
+    ctx.translate(V.ox, V.oy);
+    ctx.scale(V.s, V.s);
 
     // Translucent ground ellipse at the landing point.
     ctx.beginPath();
@@ -246,7 +248,7 @@
         return;
       }
 
-      drawTrajectory(ctx, A);
+      drawTrajectory(ctx, V, A);
 
       var targetPower = clamp(Number.isFinite(A.power) ? A.power : 0, 0, 100);
       var safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 0;

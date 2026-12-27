@@ -86,7 +86,7 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
   .cannonbar{display:none}
   .battleLayout{display:flex;flex-direction:column;gap:6px;flex:none;overflow:visible}
   .stage{flex:none;width:100%}
-  .field{flex:none;width:100%;height:58vh;min-height:340px;max-height:none}
+  .field{flex:none;width:100%;height:min(58svh,calc(100svh - 372px - max(8px,env(safe-area-inset-bottom))));min-height:340px;max-height:none}
   .fieldhint{font-size:9px;padding:4px 7px;bottom:6px;left:6px}
   .log{display:none}
   .side{flex:none;width:100%}

@@ -200,8 +200,9 @@
     }
 
     function onKeyDown(event) {
-      if (event.defaultPrevented || event.isComposing || event.repeat || !allowed() || isEditable(event.target)) return;
+      if (event.defaultPrevented || event.isComposing || !allowed() || isEditable(event.target)) return;
       var key = event.key;
+      if (event.repeat && !key.startsWith('Arrow')) return;
       if (key === 'Escape') {
         if (aim || activeId !== null) {
           event.preventDefault();
